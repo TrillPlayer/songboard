@@ -1,0 +1,13 @@
+secrets.py
+device_config.py
+songboard.json
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.pycache
+ota_state.json
+*.bak
+*.new
+*.del
+*.mpy
