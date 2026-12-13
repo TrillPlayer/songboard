@@ -28,6 +28,3 @@ def ensure_wifi(timeout=TIMEOUT):
 
     print(f"\nConnected! IP: {wlan.ifconfig()[0]}")
     return True
-
-# Trigger connection once on boot-up
-ensure_wifi(timeout=10)

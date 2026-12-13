@@ -34,6 +34,8 @@ LYRIC_PROGRESS = "fill"  # "fill": faint background sweep behind the text; "bord
 PROGRESS_FILL_LEVEL = 0.2  # Fill brightness, 0-1; tune on the panel
 FETCH_TIMEOUT = 15  # Seconds per HTTP fetch
 BLANK_DELAY_MS = 8000  # Keep the last frame this long before blanking
+STARTUP_LOGO_MS = 1000
+STARTUP_TIMEOUT_MS = 8000
 EVENTS_TIMEOUT = 20  # the server sends a line at least every 5 s
 MAX_LYRICS = 256  # Lyric store capacity; longer songs are truncated
 MAX_LINES = 384   # Wrapped display lines
@@ -332,6 +334,79 @@ async def async_download_cover():
         state['cover_loading'] = False
         gc.collect()
 
+# Six-row glyphs for musical notation missing from the PicoGraphics bitmap fonts.
+_CROTCHET = (4, b"\x02\x02\x02\x02\x0e\x0c")
+_QUAVER = (5, b"\x04\x06\x05\x05\x1c\x18")
+_SEMIQUAVER = (5, b"\x06\x05\x06\x05\x1c\x18")
+_QUAVER_PAIR = (6, b"\x1f\x11\x11\x11\x33\x22")
+_SEMIQUAVER_PAIR = (6, b"\x1f\x11\x1f\x11\x33\x22")
+_EXTRA_GLYPHS = {
+    "♩": _CROTCHET, "♪": _QUAVER, "♫": _QUAVER_PAIR, "♬": _SEMIQUAVER_PAIR,
+    "𝅘𝅥": _CROTCHET, "𝅘𝅥𝅮": _QUAVER, "𝅘𝅥𝅯": _SEMIQUAVER,
+    "♭": (4, b"\x04\x04\x06\x05\x06\x04"),
+    "♮": (4, b"\x04\x07\x05\x07\x01\x01"),
+    "♯": (5, b"\x0a\x1f\x0a\x0a\x1f\x0a"),
+}
+_EXTRA_TEXT = {
+    "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-",
+    "…": "...", "·": ".", "•": "*", "\u00a0": " ", "ß": "ss",
+    "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE",
+}
+_LATIN_FALLBACKS = (
+    ("ÀÁÂÃÄÅ", "àáâãäå", "A", "a"), ("Ç", "ç", "C", "c"), ("ÈÉÊË", "èéêë", "E", "e"),
+    ("ÌÍÎÏ", "ìíîï", "I", "i"), ("Ñ", "ñ", "N", "n"), ("ÒÓÔÕÖØ", "òóôõöø", "O", "o"),
+    ("ÙÚÛÜ", "ùúûü", "U", "u"), ("ÝŸ", "ýÿ", "Y", "y"),
+)
+
+
+def _word(text, x=None, y=0):
+    """Measure a word, or draw it in the current pen and return the same width."""
+    width = 0
+    start = 0
+    for i, char in enumerate(text):
+        code = ord(char)
+        if code < 127:
+            continue
+        if start < i:
+            plain = text[start:i]
+            if x is not None:
+                graphics.text(plain, x + width, y, scale=1)
+            width += graphics.measure_text(plain, scale=1)
+        start = i + 1
+
+        if 0x300 <= code <= 0x36f or code in (0xfe0e, 0xfe0f):
+            continue  # Combining accents and emoji/text selectors have no advance.
+        glyph = _EXTRA_GLYPHS.get(char)
+        if glyph:
+            cols, rows = glyph
+            if x is not None:
+                for dy, bits in enumerate(rows):
+                    for dx in range(cols):
+                        if bits & (1 << (cols - 1 - dx)):
+                            graphics.pixel(x + width + dx, y + FONT_H - 6 + dy)
+            width += cols + 1
+        else:
+            plain = _EXTRA_TEXT.get(char)
+            if plain is None:
+                plain = "?"
+                for capitals, lowercase, upper, lower in _LATIN_FALLBACKS:
+                    if char in capitals:
+                        plain = upper
+                        break
+                    if char in lowercase:
+                        plain = lower
+                        break
+            if x is not None:
+                graphics.text(plain, x + width, y, scale=1)
+            width += graphics.measure_text(plain, scale=1)
+    tail = text[start:] if start else text
+    if tail:
+        if x is not None:
+            graphics.text(tail, x + width, y, scale=1)
+        width += graphics.measure_text(tail, scale=1)
+    return width
+
+
 def measure_text_custom(text, space_w=SPACE_WIDTH):
     """Measures total text width in pixels using custom space width."""
     if not text:
@@ -340,7 +415,7 @@ def measure_text_custom(text, space_w=SPACE_WIDTH):
     total_w = 0
     for i, w in enumerate(words):
         if w:
-            total_w += graphics.measure_text(w, scale=1)
+            total_w += _word(w)
         if i < len(words) - 1:
             total_w += space_w
     return total_w
@@ -352,8 +427,7 @@ def draw_text_custom(text, x, y, pen, space_w=SPACE_WIDTH):
     cur_x = x
     for i, w in enumerate(words):
         if w:
-            graphics.text(w, cur_x, y, scale=1)
-            cur_x += graphics.measure_text(w, scale=1)
+            cur_x += _word(w, cur_x, y)
         if i < len(words) - 1:
             cur_x += space_w
 
@@ -367,7 +441,7 @@ def wrap_text_custom(text, max_w=128, space_w=SPACE_WIDTH):
     current_w = 0
 
     for word in words:
-        word_w = graphics.measure_text(word, scale=1)
+        word_w = _word(word)
         space = space_w if current_words else 0
 
         if current_w + space + word_w <= max_w:
@@ -470,6 +544,47 @@ def render_blank():
     graphics.clear()
     i75.update(graphics)
 
+# Trill's dark horizontal logo reduced to the panel's four-colour palette.
+# Each byte encodes the colour in its top two bits and a horizontal run of 1–64 pixels.
+_STARTUP_LOGO = (
+    b"\x3f\x3f\x3f\x3f\x3f\x3f\x31\x81\x3f\x0b\x30\x81\x3f\x0c\x16\x41\x17\x81\x00\x80"
+    b"\x3f\x0a\x16\x42\x15\x81\x00\x82\x3f\x09\x16\x43\x16\x82\x1c\x82\x2a\x16\x43\x0d"
+    b"\x43\x23\x84\x01\x83\x04\x82\x1b\x16\x44\x0b\x47\x20\x84\x01\x83\x03\x84\x1a\x16"
+    b"\x44\x0a\x42\xc2\x42\x0c\x83\x0f\x84\x01\x83\x03\x84\x1a\x17\x44\x08\x43\xc0\x44"
+    b"\x0c\x83\x11\x80\x03\x83\x03\x84\x1a\x17\x44\x07\x48\x80\x0d\x83\x16\x83\x03\x84"
+    b"\x1a\x18\x44\x03\x4a\x81\x0c\x86\x03\x82\x02\x81\x02\x81\x03\x83\x03\x84\x1a\x18"
+    b"\x44\x01\x4b\x82\x0a\x8a\x00\x89\x00\x83\x02\x83\x03\x84\x1a\x19\x50\x83\x0a\x8a"
+    b"\x00\x89\x00\x84\x01\x83\x03\x84\x1a\x19\x50\x83\x0b\x89\x00\x89\x00\x84\x01\x83"
+    b"\x03\x84\x1a\x1a\x4a\xc0\x42\x83\x0e\x83\x04\x86\x03\x84\x01\x83\x03\x84\x1a\x1a"
+    b"\x48\xc1\x42\x84\x0e\x83\x04\x84\x05\x84\x01\x83\x03\x84\x1a\x1a\x42\xc6\x43\x84"
+    b"\x0e\x83\x04\x84\x05\x84\x01\x83\x03\x84\x1a\x1a\x4c\x85\x0e\x83\x04\x84\x05\x84"
+    b"\x01\x83\x03\x84\x1a\x1b\x4a\x85\x0f\x83\x04\x84\x05\x84\x01\x84\x02\x84\x1a\x1c"
+    b"\x47\x86\x10\x84\x03\x84\x05\x84\x01\x84\x02\x85\x19\x1d\x44\x88\x10\x87\x00\x84"
+    b"\x05\x84\x01\x86\x01\x86\x17\x1e\x8a\x13\x86\x00\x84\x05\x84\x02\x85\x01\x86\x17"
+    b"\x20\x87\x15\x85\x01\x83\x05\x83\x03\x85\x02\x85\x17\x21\x40\x01\x41\x3f\x18\x25"
+    b"\x40\x3f\x18\x21\x42\x00\x42\x3f\x16\x3f\x3f\x3f\x3f\x3f\x3f"
+)
+
+
+def render_startup_logo():
+    pens = (COLOR_BG, graphics.create_pen(255, 175, 31),
+            graphics.create_pen(252, 240, 223), graphics.create_pen(108, 72, 23))
+    graphics.set_pen(COLOR_BG)
+    graphics.clear()
+    x = y = 0
+    for run in _STARTUP_LOGO:
+        width = (run & 63) + 1
+        color = run >> 6
+        if color:
+            graphics.set_pen(pens[color])
+            graphics.rectangle(x, y, width, 1)
+        x += width
+        if x == 128:
+            x = 0
+            y += 1
+    i75.update(graphics)
+
+
 def render_status():
     """Renders status and progress messages centered on screen."""
     graphics.set_pen(COLOR_BG)
@@ -519,7 +634,7 @@ def get_np_lines(max_w):
         current_line = []
         current_width = 0
         for item in words:
-            word_width = graphics.measure_text(item[0], scale=1)
+            word_width = _word(item[0])
             space_width = SPACE_WIDTH if current_line else 0
             if current_line and current_width + space_width + word_width > max_w:
                 lines.append(current_line)
@@ -596,8 +711,7 @@ def render_now_playing(position, ticks_ms):
             cur_x = offset_x
             for word, bright in lines[li]:
                 graphics.set_pen(COLOR_TEXT if bright else COLOR_DIM)
-                graphics.text(word, cur_x, yy, scale=1)
-                cur_x += graphics.measure_text(word, scale=1) + SPACE_WIDTH
+                cur_x += _word(word, cur_x, yy) + SPACE_WIDTH
 
     try:
         graphics.remove_clip()
@@ -756,7 +870,7 @@ async def async_animate_lyric_transition(old_lyric_idx, new_lyric_idx, pos, dur,
         i75.update(graphics)
         await asyncio.sleep_ms(step_delay_ms)
 
-async def display_task():
+async def display_task(splash_start):
     """Main rendering loop executing asynchronously at ~50 FPS."""
     while True:
         ota.heartbeat()
@@ -774,6 +888,15 @@ async def display_task():
         global _blank_drawn, _blank_since
         # Backstop if LMS never reports the stop at end of playlist
         finished = dur > 0 and pos > dur + 3
+        if splash_start is not None:
+            elapsed = time.ticks_diff(now_ticks, splash_start)
+            if elapsed < STARTUP_LOGO_MS or (state['song_key'] is None and elapsed < STARTUP_TIMEOUT_MS):
+                await asyncio.sleep_ms(100)
+                continue
+            splash_start = None
+            if mode == 'BLANK' or not state['is_playing'] or finished:
+                render_blank()
+                _blank_drawn = True
         if mode == 'BLANK' or not state['is_playing'] or finished:
             # Hold the last frame through short gaps (e.g. between radio programmes,
             # where LMS briefly reports no title or the old programme overruns) rather
@@ -919,7 +1042,10 @@ async def main():
     print("Starting Songboard...")
     asyncio.get_event_loop().set_exception_handler(_task_exception)
 
-    asyncio.create_task(display_task())
+    render_startup_logo()
+    splash_start = time.ticks_ms()
+    ensure_wifi(timeout=10)
+    asyncio.create_task(display_task(splash_start))
     asyncio.create_task(player_events_task())
     asyncio.create_task(track_manager_task())
     await ota.serve()

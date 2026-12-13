@@ -121,7 +121,7 @@ def setup(args):
         config.write_text(f"API_HOST = {host!r}\nAPI_PORT = {port}\nDEFAULT_PLAYER = {player!r}\n", encoding="utf-8")
         command = ["mpremote", "connect", args.port]
         cleanup = "import os\nfor f in os.listdir():\n if f in ('songboard.json', 'ota_state.json') or f.endswith(('.new', '.del')):\n  os.remove(f)"
-        connect_wifi = "import boot; print('SONGBOARD_IP=' + boot.wlan.ifconfig()[0])"
+        connect_wifi = "import boot; boot.ensure_wifi(timeout=10); print('SONGBOARD_IP=' + boot.wlan.ifconfig()[0])"
         folder = requested_key.parent if requested_key else key_dir
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         if requested_key:
