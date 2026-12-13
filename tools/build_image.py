@@ -3,12 +3,18 @@
 # requires-python = ">=3.9"
 # dependencies = ["littlefs-python>=0.12"]
 # ///
-"""Build songboard.uf2: Pimoroni's MicroPython with Songboard already on its filesystem.
+"""Build the Songboard filesystem image, and a full image for local use.
 
-Trill flashes this image onto a board over USB, then writes the board's own
-settings (Wi-Fi, Trill address, player, OTA key). Run it with uv:
+dist/songboard-fs.uf2 holds only Songboard's own files, on a filesystem laid
+out for Pimoroni's MicroPython release below. It's what we publish: Trill
+downloads Pimoroni's firmware from Pimoroni and adds this to it, so we never
+redistribute their binary. dist/songboard.uf2 is both together, for flashing
+from a local build (copy it to `songboard/` in Trill's data folder).
 
-    uv run tools/build_image.py            # writes dist/songboard.uf2
+Trill then writes the board's own settings (Wi-Fi, Trill address, player,
+OTA key). Run it with uv:
+
+    uv run tools/build_image.py
 """
 import argparse
 import struct
@@ -123,7 +129,7 @@ def write_uf2(chunks, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--uf2", type=Path, help="Pimoroni MicroPython UF2 to build on (default: download it)")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "songboard.uf2")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
 
     firmware = args.uf2.read_bytes() if args.uf2 else urlopen(DOWNLOAD, timeout=60).read()
@@ -137,15 +143,16 @@ def main():
         files.update(compile_modules(Path(temp)))
     image = filesystem(files, size)
 
-    chunks = dict(flash)
+    ours = {}
     for off in range(0, len(image), PAGE):
         page = image[off:off + PAGE]
         if page != b"\xff" * PAGE:  # erased pages need no writing
-            chunks[address + off] = page
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    count = write_uf2(chunks, args.output)
-    print(f"Wrote {args.output} ({count} blocks): Pimoroni MicroPython {RELEASE} with {', '.join(sorted(files))}"
-          f" in a {size // 1024} KB filesystem at {address:#x}")
+            ours[address + off] = page
+    args.output.mkdir(parents=True, exist_ok=True)
+    write_uf2(ours, args.output / "songboard-fs.uf2")
+    write_uf2({**flash, **ours}, args.output / "songboard.uf2")
+    print(f"Wrote songboard-fs.uf2 ({', '.join(sorted(files))} in a {size // 1024} KB filesystem at {address:#x}"
+          f" for Pimoroni MicroPython {RELEASE}) and songboard.uf2 (both together) to {args.output}")
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ On Linux, browsers need a udev rule to use the board’s bootloader. Trill shows
 
 ### The image
 
-`uv run tools/build_image.py` builds `dist/songboard.uf2` from Pimoroni’s MicroPython release and this checkout, with `app.py` and `ota.py` precompiled. Trill downloads `songboard.uf2` from the latest release of this repository. To use a local build, put it at `songboard/songboard.uf2` in Trill’s data folder.
+`uv run tools/build_image.py` builds two files in `dist`, with `app.py` and `ota.py` precompiled. `songboard-fs.uf2` holds only Songboard’s files, laid out for Pimoroni’s MicroPython v0.0.5, and is what each release publishes. Trill downloads Pimoroni’s firmware from Pimoroni and this file from the latest release, and flashes both, so this project never redistributes Pimoroni’s binary. `songboard.uf2` is both together: to use a local build, put it at `songboard/songboard.uf2` in Trill’s data folder.
 
 ## Command-line installer
 
