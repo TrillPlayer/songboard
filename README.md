@@ -13,3 +13,7 @@ Without a supported browser, use the [command-line installer](docs/install.md#co
 - [Installation and recovery](docs/install.md)
 - [OTA updates and Trill device management](docs/updates.md)
 - [Firmware architecture and hardware constraints](AGENTS.md)
+
+## Licence
+
+Songboard is licensed under the [Apache License 2.0](LICENSE). Releases publish only Songboard’s own files (`songboard-fs.uf2`). Trill downloads Pimoroni’s MicroPython firmware from [Pimoroni’s releases](https://github.com/pimoroni/interstate75/releases) under its own terms.
