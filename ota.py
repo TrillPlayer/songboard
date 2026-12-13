@@ -10,6 +10,10 @@
 #   POST /reset    reboot (signed)
 # Signed requests carry X-Auth: hex(HMAC-SHA256(OTA_KEY, nonce\nMETHOD\npath\nsha256hex(body))).
 #
+# The board also checks in with Trill (GET /board/songboard/<id>/hello) at boot
+# and hourly. Trill then confirms it holds the key with a signed POST /check,
+# so it can follow the board when its IP changes.
+#
 # After a commit, main.py counts boots; this module confirms the update once the
 # app has run for HEALTHY_AFTER_MS with the server up and the display loop alive.
 import os
@@ -37,6 +41,7 @@ CHUNK = 512
 # main.py holds the rollback logic, so it can only be replaced over USB
 RESERVED = ("main.py", STATE_FILE)
 HIDDEN = ("secrets.py", "device_config.py")  # USB setup only
+BOARD_ID = hexlify(machine.unique_id()).decode()
 
 _nonce = None
 _serving = False
@@ -158,6 +163,7 @@ def _status():
     gc.collect()
     impl = sys.implementation
     return json.dumps({
+        "id": BOARD_ID,
         "files": files,
         "version": list(impl.version[:3]),
         "mpy": getattr(impl, "_mpy", None),  # .mpy files must match this ABI
@@ -333,6 +339,37 @@ async def _confirm_when_healthy():
         machine.reset()  # main.py counts the boot and rolls back after MAX_TRIES
 
 
+async def _hello():
+    """Tells Trill where this board is, at boot and then hourly."""
+    try:
+        from device_config import API_HOST, API_PORT
+    except ImportError:
+        return
+    request = "GET /board/songboard/{}/hello HTTP/1.0\r\nHost: {}\r\n\r\n".format(BOARD_ID, API_HOST).encode()
+    retry = 10
+    while True:
+        ok = False
+        writer = None
+        try:
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(API_HOST, API_PORT), 10)
+            writer.write(request)
+            await writer.drain()
+            line = await asyncio.wait_for(reader.readline(), 10)
+            ok = line[9:10] == b"2"
+        except Exception as e:
+            print("Trill check-in failed:", e)
+        finally:
+            if writer:
+                try:
+                    writer.close()
+                    await writer.wait_closed()
+                except Exception:
+                    pass
+            gc.collect()
+        await asyncio.sleep(3600 if ok else retry)
+        retry = 10 if ok else min(retry * 2, 600)
+
+
 async def serve():
     """Starts the OTA server in the background and confirms a pending update."""
     global _serving
@@ -350,3 +387,4 @@ async def serve():
         return
     _serving = True
     print("OTA listening on port", PORT)
+    asyncio.create_task(_hello())

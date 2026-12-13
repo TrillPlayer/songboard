@@ -6,7 +6,28 @@ Mount the two 64×32 HUB75 panels side by side. Connect the Interstate 75 W’s 
 
 This setup targets the Interstate 75 W **Pico W / RP2040** board. Its boot drive is named `RPI-RP2`. The RP2350 version uses a different firmware image and hasn’t been validated with Songboard.
 
-## Run the USB wizard
+## Set up from Trill
+
+You need Chrome or Edge on a computer, with Trill opened over HTTPS or at `localhost` on the computer running Trill. Browsers only allow USB access on secure pages.
+
+1. Sign in to Trill as an administrator, open **Settings → Devices**, and choose **Set up a Songboard**.
+2. Plug the board in, choose **Connect** and pick it. A blank board is listed as **RP2 Boot**. Trill flashes the Songboard image: Pimoroni’s MicroPython with Songboard already on it.
+3. When the board restarts, pick it once more if the browser asks.
+4. Name the board, choose its player, and enter your Wi-Fi network and password. The board needs a 2.4 GHz network. Choose **Finish**. Trill checks the board can join Wi-Fi and reach Trill, writes its settings and a new OTA key, and restarts it. The Wi-Fi password goes from the browser to the board over USB, and Trill doesn’t keep it.
+
+A board that already runs MicroPython is restarted into its bootloader from the page, so you never need to press its buttons. If it already has Songboard, you can change its settings without reinstalling.
+
+The board checks in with Trill when it starts and every hour after that. Trill confirms it holds its key, then follows it if its IP address changes, so you don’t need a DHCP reservation.
+
+### If the browser can’t open the board
+
+On Linux, browsers need a udev rule to use the board’s bootloader. Trill shows the rule. You can also install by hand: Trill offers `songboard.uf2` for download. Drag it onto the `RPI-RP2` drive (hold BOOT and tap RST if the drive isn’t there), then continue in Trill.
+
+### The image
+
+`uv run tools/build_image.py` builds `dist/songboard.uf2` from Pimoroni’s MicroPython release and this checkout, with `app.py` and `ota.py` precompiled. Trill downloads `songboard.uf2` from the latest release of this repository. To use a local build, put it at `songboard/songboard.uf2` in Trill’s data folder.
+
+## Command-line installer
 
 ```sh
 pipx install mpremote

@@ -6,13 +6,9 @@ Songboard is a 128×32 LED display for [Trill](https://github.com/TrillPlayer/tr
 
 You’ll need a **Pimoroni Interstate 75 W with a Pico W (RP2040)**, two 64×32 HUB75 panels, a USB data cable, and a running Trill server that the board can reach over your local network.
 
-Install Python 3.9 or later and [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html). From this checkout, run:
+Plug the board into a computer, open Trill in Chrome or Edge, and go to **Settings → Devices → Set up a Songboard**. Trill flashes MicroPython and Songboard over USB, even onto a blank board, and links it to the player you choose. You only type your Wi-Fi details.
 
-```sh
-python3 tools/install.py
-```
-
-The installer asks for your Trill address, player, and Wi-Fi details. It guides you through BOOTSEL, flashes Pimoroni’s MicroPython firmware, and puts Songboard on the board.
+Without a supported browser, use the [command-line installer](docs/install.md#command-line-installer).
 
 - [Installation and recovery](docs/install.md)
 - [OTA updates and Trill device management](docs/updates.md)

@@ -15,7 +15,7 @@ Pass file names after the address to update specific modules. A normal update le
 
 ## In Trill
 
-On a Trill server with native Songboard support, sign in as an administrator and open **Settings → Devices → Songboards**. Add the board using its private IPv4 address and OTA key. Current firmware reports its linked player. For older firmware, select the player already configured on the board when you add it. Use a DHCP reservation if the board should keep the same address.
+Boards set up from Trill appear in **Settings → Devices → Songboards** straight away. To add a board set up with the command-line installer, open **Add a board set up with the command-line installer** and enter its private IPv4 address and OTA key. Current firmware reports its hardware ID and linked player, and checks in with Trill at startup and hourly, so Trill follows it when its IP address changes. For older firmware, select the player already configured on the board when you add it, and use a DHCP reservation so its address stays the same.
 
 Choose a player and select **Apply** to change the linked player on current firmware. A board can also be restarted or removed from the Trill list. To prepare update files for Trill:
 

@@ -57,11 +57,16 @@ def _boot_check():
 
 _boot_check()
 
-try:
-    import app
-    app.run()
-except Exception as e:  # KeyboardInterrupt is not an Exception, so Ctrl-C still reaches the REPL
-    sys.print_exception(e)
-    print("App crashed; resetting in 5 s (Ctrl-C for REPL)")
-    time.sleep(5)
-    machine.reset()
+if not (_exists("secrets.py") and _exists("device_config.py")):
+    # A freshly flashed image waits at the REPL for Trill to set it up.
+    # (SystemExit here would soft-reset and run main.py again.)
+    print("Songboard isn't set up yet. In Trill, open Settings > Devices > Set up a Songboard.")
+else:
+    try:
+        import app
+        app.run()
+    except Exception as e:  # KeyboardInterrupt is not an Exception, so Ctrl-C still reaches the REPL
+        sys.print_exception(e)
+        print("App crashed; resetting in 5 s (Ctrl-C for REPL)")
+        time.sleep(5)
+        machine.reset()
