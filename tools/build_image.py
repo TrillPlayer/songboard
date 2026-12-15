@@ -154,6 +154,10 @@ def main():
                 ours[address + off + page] = block[page:page + PAGE]
     args.output.mkdir(parents=True, exist_ok=True)
     write_uf2(ours, args.output / "songboard-fs.uf2")
+    # The compiled modules on their own too: Trill compares them with each
+    # board's and offers the update when they differ.
+    for name in ("app.mpy", "ota.mpy"):
+        (args.output / name).write_bytes(files[name])
     # Filesystem first: with MicroPython first, the RP2040 boot ROM restarts
     # before the filesystem is written.
     write_uf2({**ours, **flash}, args.output / "songboard.uf2", order=list(ours) + sorted(flash))

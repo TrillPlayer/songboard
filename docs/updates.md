@@ -15,15 +15,11 @@ Pass file names after the address to update specific modules. A normal update le
 
 ## In Trill
 
-Boards set up from Trill appear in **Settings → Devices → Songboards** straight away. To add a board set up with the command-line installer, open **Add a board set up with the command-line installer** and enter its private IPv4 address and OTA key. Current firmware reports its hardware ID and linked player, and checks in with Trill at startup and hourly, so Trill follows it when its IP address changes. For older firmware, select the player already configured on the board when you add it, and use a DHCP reservation so its address stays the same.
+Boards set up from Trill appear in **Settings → Devices → Songboards** straight away. To add a board set up with the command-line installer, open **Add a board set up from the command line** and enter its private IPv4 address and OTA key. Current firmware reports its hardware ID and linked player, and checks in with Trill at startup and hourly, so Trill follows it when its IP address changes. For older firmware, choose the player already configured on the board when you add it, and use a DHCP reservation so its address stays the same.
 
-Choose a player and select **Apply** to change the linked player on current firmware. A board can also be restarted or removed from the Trill list. To prepare update files for Trill:
+Pick a player from the board’s row to change the player it follows. The list shows the players that are on, plus the board’s current player. The change applies straight away.
 
-```sh
-python3 tools/ota_push.py BOARD_IP --build-dir dist
-```
-
-In the board’s row select **Install update** and pick `app.mpy` or `ota.mpy` from `dist`. Trill checks the board’s bytecode format and waits for confirmation. Use the command-line updater for a release that changes several modules together.
+Trill compares each board’s `app.mpy` and `ota.mpy` with the latest [release](https://github.com/TrillPlayer/songboard/releases), checking at most hourly. When they differ, the row shows **Update**. Trill sends the new modules, `ota.mpy` first, and waits for the board to confirm. To try a local build, use the command-line updater above.
 
 ## Check a failed update
 
