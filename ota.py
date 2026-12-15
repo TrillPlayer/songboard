@@ -169,7 +169,7 @@ def _status():
         "mpy": getattr(impl, "_mpy", None),  # .mpy files must match this ABI
         "ota": _load_state(),
         "songboard": {"player": _player},
-        "staged": [name for name in os.listdir() if name.endswith((".new", ".del"))],
+        "staged": [name for name in os.listdir() if name.endswith(".new") or name.endswith(".del")],
         "mem_free": gc.mem_free(),
         "uptime_s": time.ticks_ms() // 1000,
         "reset_cause": _reset_cause(),
