@@ -111,9 +111,9 @@ def filesystem(files, size):
     return bytes(fs.context.buffer)
 
 
-def write_uf2(chunks, path):
+def write_uf2(chunks, path, order=None):
     blocks = []
-    for addr in sorted(chunks):
+    for addr in order or sorted(chunks):
         data = chunks[addr]
         for off in range(0, len(data), PAGE):
             page = data[off:off + PAGE]
@@ -143,14 +143,20 @@ def main():
         files.update(compile_modules(Path(temp)))
     image = filesystem(files, size)
 
+    # Write every page of each block that holds data, blank pages too: the
+    # boot ROM doesn't promise to erase what it doesn't write, and stale
+    # data from an earlier filesystem would corrupt this one.
     ours = {}
-    for off in range(0, len(image), PAGE):
-        page = image[off:off + PAGE]
-        if page != b"\xff" * PAGE:  # erased pages need no writing
-            ours[address + off] = page
+    for off in range(0, len(image), BLOCK):
+        block = image[off:off + BLOCK]
+        if block != b"\xff" * BLOCK:
+            for page in range(0, BLOCK, PAGE):
+                ours[address + off + page] = block[page:page + PAGE]
     args.output.mkdir(parents=True, exist_ok=True)
     write_uf2(ours, args.output / "songboard-fs.uf2")
-    write_uf2({**flash, **ours}, args.output / "songboard.uf2")
+    # Filesystem first: with MicroPython first, the RP2040 boot ROM restarts
+    # before the filesystem is written.
+    write_uf2({**ours, **flash}, args.output / "songboard.uf2", order=list(ours) + sorted(flash))
     print(f"Wrote songboard-fs.uf2 ({', '.join(sorted(files))} in a {size // 1024} KB filesystem at {address:#x}"
           f" for Pimoroni MicroPython {RELEASE}) and songboard.uf2 (both together) to {args.output}")
 
