@@ -16,7 +16,7 @@ def configured_player():
         with open("songboard.json") as config:
             player = json.load(config)["player"]
             if isinstance(player, str) and player and len(player) <= 128:
-                if all(c.isalnum() or c in ":._-" for c in player):
+                if all(c.isalpha() or c.isdigit() or c in ":._-" for c in player):
                     return player
     except (OSError, ValueError, KeyError, TypeError):
         pass

@@ -329,7 +329,14 @@ async def _confirm_when_healthy():
     if not st or st.get("status") != "pending":
         return
     await asyncio.sleep_ms(HEALTHY_AFTER_MS)
-    alive = _last_beat is not None and time.ticks_diff(time.ticks_ms(), _last_beat) < 5000
+    # Healthy once the server and display loop have both run recently. The
+    # display can stall for a few seconds while it fetches a song's lyrics,
+    # so keep looking for a minute before calling the update bad.
+    for _ in range(60):
+        alive = _last_beat is not None and time.ticks_diff(time.ticks_ms(), _last_beat) < 5000
+        if _serving and alive:
+            break
+        await asyncio.sleep_ms(1000)
     if _serving and alive:
         st["status"] = "ok"
         _save_state(st)
