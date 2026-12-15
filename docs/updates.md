@@ -17,7 +17,7 @@ Pass file names after the address to update specific modules. A normal update le
 
 Boards set up from Trill appear in **Settings → Devices → Songboards** straight away. To add a board set up with the command-line installer, open **Add a board set up from the command line** and enter its private IPv4 address and OTA key. Current firmware reports its hardware ID and linked player, and checks in with Trill at startup and hourly, so Trill follows it when its IP address changes. For older firmware, choose the player already configured on the board when you add it, and use a DHCP reservation so its address stays the same.
 
-Pick a player from the board’s row to change the player it follows. The list shows the players that are on, plus the board’s current player. The change applies straight away.
+Pick a player from the board’s row to change the player it follows. The list shows the players that are on, plus the board’s current player. Since v0.1.4 the board asks Trill for its player by hardware ID (`/board/songboard/<id>/events`, `lyrics` and `cover`), so a change takes effect within about five seconds, with no restart. A board Trill doesn’t know falls back to the player in `songboard.json` or `device_config.py`. Older firmware stores the player on the board and restarts to apply it.
 
 Trill compares each board’s `app.mpy` and `ota.mpy` with the latest [release](https://github.com/TrillPlayer/songboard/releases), checking at most hourly. When they differ, the row shows **Update**. Trill sends the new modules, `ota.mpy` first, and waits for the board to confirm. To try a local build, use the command-line updater above.
 

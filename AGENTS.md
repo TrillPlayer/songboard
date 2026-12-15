@@ -48,3 +48,4 @@ Songboard is a MicroPython app for a Pimoroni Interstate 75 W (Pico W + HUB75) d
 - Hardware code (`interstate75`, `pngdec`, `uasyncio`, `machine`) is only testable on-device. `ota.py` and the launcher can be exercised on the host with stub `machine`/`uasyncio` modules.
 - Wrapped lyric lines carry a precomputed centred x (`lyric_store.x`), so render paths don't re-measure them.
 - Custom text spacing: always use `measure_text_custom` / `draw_text_custom` / `wrap_text_custom` (space width `SPACE_WIDTH`), not `graphics.text` directly.
+- The board follows the player Trill has it set to, via `/board/songboard/<id>/…` (Trill keeps the player in `songboards.json`). Its status reports `"songboard": {"follows": "trill"}`. If Trill answers 404, it falls back to `/board/<mac>/…` for `songboard.json` or `DEFAULT_PLAYER`. MicroPython lacks some CPython str methods (`isalnum`, `endswith` with a tuple): both crashed real boards.

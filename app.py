@@ -23,9 +23,13 @@ def configured_player():
     return DEFAULT_PLAYER
 
 PLAYER_MAC = configured_player()
-if hasattr(ota, "set_player"):
+if hasattr(ota, "set_player") and not hasattr(ota, "BOARD_ID"):
     ota.set_player(PLAYER_MAC)
-# Trill serves player events, lyrics and covers under /board/<mac>/.
+# Trill serves player events, lyrics and covers under /board/songboard/<id>/
+# for the player it has this board set to, so changing the player needs no
+# restart. Boards Trill doesn't know fall back to /board/<mac>/ for the player
+# in songboard.json or device_config.py.
+BOARD_PATH = "/board/songboard/" + ota.BOARD_ID if hasattr(ota, "BOARD_ID") else "/board/" + PLAYER_MAC
 # The board uses plain HTTP because TLS needs ~17 KB of contiguous heap.
 BRIGHTNESS = 1.0
 SPACE_WIDTH = 2  # Custom space width in pixels
@@ -174,21 +178,25 @@ def apply_event(line):
         track_changed_event.set()
 
 async def player_events_task():
-    """Follows the player through Trill's /board/<mac>/events stream.
+    """Follows the player through Trill's board events stream.
 
     Trill sends a line when the player changes and at least every 5 s
     to resync the clock and help detect a dead connection.
     """
-    path = f"/board/{PLAYER_MAC}/events"
+    global BOARD_PATH
     while True:
         writer = None
         try:
             if not ensure_wifi(timeout=2):
                 await asyncio.sleep(2)
                 continue
-            print(f"Following {PLAYER_MAC} via {API_HOST}:{API_PORT}")
-            reader, writer, status, _ = await http_get(path)
-            if status != 200:
+            print(f"Following {BOARD_PATH} via {API_HOST}:{API_PORT}")
+            reader, writer, status, _ = await http_get(BOARD_PATH + "/events")
+            if status == 404 and not BOARD_PATH.endswith(PLAYER_MAC):
+                print("Trill doesn't know this board; following", PLAYER_MAC)
+                BOARD_PATH = "/board/" + PLAYER_MAC
+                ota.set_player(PLAYER_MAC)
+            elif status != 200:
                 print("Events HTTP status:", status)
             else:
                 while True:
@@ -274,7 +282,7 @@ async def async_get_lyrics(artist, title):
     if not artist or not title:
         return 0
 
-    path = f"/board/{PLAYER_MAC}/lyrics"
+    path = BOARD_PATH + "/lyrics"
     print(f"Fetching lyrics: {artist} - {title}")
     lyric_store.add(0.0, f"{artist} - {title}")
 
@@ -292,7 +300,7 @@ async def async_get_lyrics(artist, title):
 
 async def _fetch_cover():
     """Reads the raw cover into _cover_rgb. Returns None on success, else an error string."""
-    path = f"/board/{PLAYER_MAC}/cover?size=32&dim={COVER_DIM}"
+    path = f"{BOARD_PATH}/cover?size=32&dim={COVER_DIM}"
     reader, writer, status, length = await http_get(path)
     try:
         if status != 200:

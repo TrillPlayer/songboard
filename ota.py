@@ -168,7 +168,8 @@ def _status():
         "version": list(impl.version[:3]),
         "mpy": getattr(impl, "_mpy", None),  # .mpy files must match this ABI
         "ota": _load_state(),
-        "songboard": {"player": _player},
+        # With no fixed player the board follows whichever one Trill sets.
+        "songboard": {"player": _player} if _player else {"follows": "trill"},
         "staged": [name for name in os.listdir() if name.endswith(".new") or name.endswith(".del")],
         "mem_free": gc.mem_free(),
         "uptime_s": time.ticks_ms() // 1000,
