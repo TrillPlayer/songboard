@@ -11,17 +11,13 @@ This setup targets the Interstate 75 W **Pico W / RP2040** board. Its boot drive
 You need Chrome or Edge on a computer, with Trill opened over HTTPS or at `localhost` on the computer running Trill. Browsers only allow USB access on secure pages.
 
 1. Sign in to Trill as an administrator, open **Settings → Devices**, and choose **Set up a Songboard**.
-2. Plug the board in, choose **Connect** and pick it. A blank board is listed as **RP2 Boot**. Trill flashes the Songboard image: Pimoroni’s MicroPython with Songboard already on it.
-3. When the board restarts, pick it once more if the browser asks.
-4. Name the board, choose its player, and enter your Wi-Fi network and password. The board needs a 2.4 GHz network. Choose **Finish**. Trill checks the board can join Wi-Fi and reach Trill, writes its settings and a new OTA key, and restarts it. The Wi-Fi password goes from the browser to the board over USB, and Trill doesn’t keep it.
+2. Plug the board in. For a brand-new board choose **New board**. For a board that already runs MicroPython choose **Connect** and pick it: Trill restarts it ready for installing.
+3. The board shows up as a USB drive called `RPI-RP2` (on a new board that doesn’t, hold BOOT while tapping RST). Choose **Install** and pick that drive. Trill writes the Songboard image to it, Pimoroni’s MicroPython with Songboard already on it, and the board restarts by itself. You can also download `songboard.uf2` from the same screen and drag it onto the drive.
+4. Pick the board once more if the browser asks. Name the board, choose its player, and enter your Wi-Fi network and password. The board needs a 2.4 GHz network. Choose **Finish**. Trill checks the board can join Wi-Fi and reach Trill, writes its settings and a new OTA key, and restarts it. The Wi-Fi password goes from the browser to the board over USB, and Trill doesn’t keep it.
 
-A board that already runs MicroPython is restarted into its bootloader from the page, so you never need to press its buttons. If it already has Songboard, you can change its settings without reinstalling.
+Connecting a board that already has Songboard goes straight to its settings, with **Reinstall Songboard** for a fresh copy. Nothing needs drivers or udev rules: the drive is an ordinary USB drive and the board’s serial port is an ordinary serial port.
 
 The board checks in with Trill when it starts and every hour after that. Trill confirms it holds its key, then follows it if its IP address changes, so you don’t need a DHCP reservation.
-
-### If the browser can’t open the board
-
-On Linux, browsers need a udev rule to use the board’s bootloader. Trill shows the rule. You can also install by hand: Trill offers `songboard.uf2` for download. Drag it onto the `RPI-RP2` drive (hold BOOT and tap RST if the drive isn’t there), then continue in Trill.
 
 ### The image
 
