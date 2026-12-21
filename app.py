@@ -160,8 +160,8 @@ def apply_event(line):
         dur = float(dur)
     except ValueError:
         dur = 0.0
-    title = title or None
-    artist = artist or None
+    title = plain_text(title) or None
+    artist = plain_text(artist) or None
     is_playing = mode == 'play'
     metadata_changed = key != state['song_key'] or title != state['title'] or artist != state['artist']
 
@@ -342,7 +342,8 @@ async def async_download_cover():
         state['cover_loading'] = False
         gc.collect()
 
-# Six-row glyphs for musical notation missing from the PicoGraphics bitmap fonts.
+# Six-row glyphs for musical notation missing from the PicoGraphics bitmap fonts,
+# and two symbols.
 _CROTCHET = (4, b"\x02\x02\x02\x02\x0e\x0c")
 _QUAVER = (5, b"\x04\x06\x05\x05\x1c\x18")
 _SEMIQUAVER = (5, b"\x06\x05\x06\x05\x1c\x18")
@@ -354,17 +355,78 @@ _EXTRA_GLYPHS = {
     "♭": (4, b"\x04\x04\x06\x05\x06\x04"),
     "♮": (4, b"\x04\x07\x05\x07\x01\x01"),
     "♯": (5, b"\x0a\x1f\x0a\x0a\x1f\x0a"),
+    "£": (4, b"\x00\x03\x04\x0e\x04\x0f"),
+    "°": (3, b"\x00\x02\x05\x02\x00\x00"),
 }
-_EXTRA_TEXT = {
-    "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-",
-    "…": "...", "·": ".", "•": "*", "\u00a0": " ", "ß": "ss",
-    "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE",
-}
-_LATIN_FALLBACKS = (
-    ("ÀÁÂÃÄÅ", "àáâãäå", "A", "a"), ("Ç", "ç", "C", "c"), ("ÈÉÊË", "èéêë", "E", "e"),
-    ("ÌÍÎÏ", "ìíîï", "I", "i"), ("Ñ", "ñ", "N", "n"), ("ÒÓÔÕÖØ", "òóôõöø", "O", "o"),
-    ("ÙÚÛÜ", "ùúûü", "U", "u"), ("ÝŸ", "ýÿ", "Y", "y"),
+
+# bitmap6 letters are five rows tall with one spare row above, too small for
+# readable accents, so accented letters are shown as plain ones ("Božičević" as
+# "Bozicevic"). Characters that don't become exactly one letter:
+_PLAIN_TEXT = (
+    ("\u00a0\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000\u2028\u2029", " "),
+    ("‘’‚‛′‹›´ʹʻʼʽˈ", "'"), ("“”„‟″«»", '"'), ("‐‑‒–—―−", "-"), ("…", "..."),
+    ("·‧", "."), ("•", "*"), ("×", "x"), ("÷", "/"), ("¡", "!"), ("¿", "?"), ("€", "EUR"),
+    ("ß", "ss"), ("ẞ", "SS"), ("æǣǽ", "ae"), ("ÆǢǼ", "AE"), ("œ", "oe"), ("Œ", "OE"),
+    ("þ", "th"), ("Þ", "Th"), ("ĳ", "ij"), ("Ĳ", "IJ"), ("ŉ", "'n"),
+    ("ǆǳ", "dz"), ("ǅǲ", "Dz"), ("ǄǱ", "DZ"), ("ǉ", "lj"), ("ǈ", "Lj"), ("Ǉ", "LJ"),
+    ("ǌ", "nj"), ("ǋ", "Nj"), ("Ǌ", "NJ"), ("ȣ", "ou"), ("Ȣ", "OU"), ("ƕ", "hv"), ("Ƕ", "Hv"),
+    ("ﬀ", "ff"), ("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬃ", "ffi"), ("ﬄ", "ffl"), ("ﬅﬆ", "st"),
+    ("º", "o"), ("ª", "a"), ("¹", "1"), ("²", "2"), ("³", "3"),
+    ("¼", " 1/4"), ("½", " 1/2"), ("¾", " 3/4"), ("©", "(c)"), ("®", "(r)"), ("™", "TM"),
 )
+# One plain letter per code point from each start; "?" where there isn't one.
+_LATIN_PLAIN = (
+    (0x00c0,
+        b"AAAAAA?CEEEEIIIIDNOOOOO?OUUUUY??aaaaaa?ceeeeiiiidnooooo?ouuuuy?yAaAaAaCcCcCcCcDdDdEeEeEe"
+        b"EeEeGgGgGgGgHhHhIiIiIiIiIi??JjKkkLlLlLlLlLlNnNnNn?NnOoOoOo??RrRrRrSsSsSsSsTtTtTtUuUuUuUu"
+        b"UuUuWwYyYZzZzZzsbBBb??OCcDDDd?EEEFfGG?IIKkl?MNnOOoGgPpR??S?tTtTUuUVYyZzZZzz????w?????D??"
+        b"L??N?AaIiOoUuUuUuUuUueAaAa??GgGgKkOoOoZzj?D?Gg?WNnAa??OoAaAaEeEeIiIiOoOoRrRrUuUuSsTtYyHh"
+        b"Nd??ZzAaEeOoOoOoOoYylntj??ACcLTsz??BUVEeJjQqRrYyaaabocddeeeeeeejgggg?hh?iiilll?mmmnnno??"
+        b"?rrrrrrrrrssjsstt?uvvwyyzzzz?????beghjklq?????????????hh"),
+    (0x1e00,
+        b"AaBbBbBbCcDdDdDdDdDdEeEeEeEeEeFfGgHhHhHhHhHhIiIiKkKkKkLlLlLlLlMmMmMmNnNnNnNnOoOoOoOoPpPp"
+        b"RrRrRrRrSsSsSsSsSsTtTtTtTtUuUuUuUuUuVvVvWwWwWwWwWwXxXxYyZzZzZzhtwyasss??AaAaAaAaAaAaAaAa"
+        b"AaAaAaAaEeEeEeEeEeEeEeEeIiIiOoOoOoOoOoOoOoOoOoOoOoOoUuUuUuUuUuUuUuYyYyYyYy??VvYy"),
+    (0x2c60,
+        b"LlLPRatHhKkZzAMAAvWwvHh?eroe??SZ"),
+)
+
+# Combining marks, soft hyphen, zero-width and direction characters, and
+# emoji/text selectors: nothing to draw.
+_INVISIBLE = (
+    (0x7f, 0x9f), (0xad, 0xad), (0x300, 0x36f), (0x1ab0, 0x1aff), (0x1dc0, 0x1dff),
+    (0x200b, 0x200f), (0x202a, 0x202e), (0x2060, 0x206f), (0x20d0, 0x20ff),
+    (0xfe00, 0xfe0f), (0xfe20, 0xfe2f), (0xfeff, 0xfeff),
+)
+
+
+def _plain_char(char):
+    code = ord(char)
+    if code < 127 or char in _EXTRA_GLYPHS:
+        return char
+    for first, last in _INVISIBLE:
+        if first <= code <= last:
+            return ""
+    for chars, plain in _PLAIN_TEXT:
+        if char in chars:
+            return plain
+    for first, letters in _LATIN_PLAIN:
+        if first <= code < first + len(letters):
+            return chr(letters[code - first])
+    if 0xff01 <= code <= 0xff5e:
+        return chr(code - 0xfee0)  # Full-width ASCII
+    return "?"
+
+
+def plain_text(text):
+    """Text as the board can draw it: ASCII plus _EXTRA_GLYPHS.
+
+    Run once on all incoming text, before measuring or wrapping, so widths
+    match what is drawn even where one letter becomes two."""
+    for char in text:
+        if ord(char) >= 127:
+            return "".join([_plain_char(c) for c in text])
+    return text
 
 
 def _word(text, x=None, y=0):
@@ -382,8 +444,6 @@ def _word(text, x=None, y=0):
             width += graphics.measure_text(plain, scale=1)
         start = i + 1
 
-        if 0x300 <= code <= 0x36f or code in (0xfe0e, 0xfe0f):
-            continue  # Combining accents and emoji/text selectors have no advance.
         glyph = _EXTRA_GLYPHS.get(char)
         if glyph:
             cols, rows = glyph
@@ -394,16 +454,7 @@ def _word(text, x=None, y=0):
                             graphics.pixel(x + width + dx, y + FONT_H - 6 + dy)
             width += cols + 1
         else:
-            plain = _EXTRA_TEXT.get(char)
-            if plain is None:
-                plain = "?"
-                for capitals, lowercase, upper, lower in _LATIN_FALLBACKS:
-                    if char in capitals:
-                        plain = upper
-                        break
-                    if char in lowercase:
-                        plain = lower
-                        break
+            plain = "?"
             if x is not None:
                 graphics.text(plain, x + width, y, scale=1)
             width += graphics.measure_text(plain, scale=1)
@@ -770,7 +821,7 @@ class LyricStore:
 
     def add(self, ts, text):
         """Wraps and appends one lyric; False if the store is full."""
-        wrapped = wrap_text_custom(text, max_w=128) or [""]
+        wrapped = wrap_text_custom(plain_text(text), max_w=128) or [""]
         if self.count >= len(self.times) or self.lines + len(wrapped) > len(self.text):
             return False
         i = self.count
